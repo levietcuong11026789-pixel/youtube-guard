@@ -1,6 +1,6 @@
 {
-  "versionCode": 10,
-  "versionName": "2.2.0",
+  "versionCode": 11,
+  "versionName": "2.3.0",
   "apkUrl": "https://levietcuong11026789-pixel.github.io/youtube-guard/YouTube-Guard-latest.apk",
-  "notes": "Nhận lời nhắn nhanh từ Bố/Mẹ lên màn hình TV & màn hình khóa, ghi nhật ký xem trong ngày."
+  "notes": "Hỗ trợ mã PIN 6 số đồng bộ giữa iPhone và TV Sony."
 }

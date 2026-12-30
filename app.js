@@ -41,7 +41,7 @@ let state = {
 
 function defaultConfig() {
   return {
-    parentPin: '1234',
+    parentPin: '123456',
     holidayMode: 0,
     holidayDate: null,
     manualLockDate: null,
@@ -133,7 +133,42 @@ function totalUsedTodayMs() {
   return Object.values(byDev).reduce((sum, v) => sum + (Number(v) || 0), 0);
 }
 
+// ===== THEME =====
+function applyTheme(themeName) {
+  const valid = ['aurora', 'sunset', 'forest', 'daylight'];
+  const chosen = valid.includes(themeName) ? themeName : 'aurora';
+  document.body.dataset.theme = chosen;
+  localStorage.setItem('yg_theme', chosen);
+  document.querySelectorAll('.theme-chip').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.theme === chosen);
+  });
+}
+
+document.querySelectorAll('.theme-chip').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    applyTheme(btn.dataset.theme);
+    showToast(`Đã đổi hình nền: ${btn.textContent.trim()}`);
+  });
+});
+
 // ===== PIN SCREEN =====
+function expectedPin() {
+  return String(state.config.parentPin || '123456');
+}
+
+function renderPinDotsLayout() {
+  const len = expectedPin().length;
+  const container = document.getElementById('pin-dots');
+  if (container.children.length !== len) {
+    container.innerHTML = '<span></span>'.repeat(len);
+  }
+  const errEl = document.getElementById('pin-error');
+  if (!errEl.classList.contains('err')) {
+    errEl.textContent = `Nhập mã PIN ${len} số`;
+  }
+  updatePinDots();
+}
+
 function updatePinDots() {
   const spans = document.querySelectorAll('#pin-dots span');
   spans.forEach((sp, i) => sp.classList.toggle('filled', i < state.pinInput.length));
@@ -151,9 +186,8 @@ function lockAppScreen() {
   state.unlocked = false;
   state.pinInput = '';
   sessionStorage.removeItem('yg_unlocked');
-  updatePinDots();
-  document.getElementById('pin-error').textContent = 'Nhập mã PIN 4 số';
   document.getElementById('pin-error').classList.remove('err');
+  renderPinDotsLayout();
   document.getElementById('app').classList.add('hidden');
   document.getElementById('pin-screen').classList.remove('hidden');
 }
@@ -163,6 +197,7 @@ document.querySelectorAll('.pin-keypad button').forEach((btn) => {
     const k = btn.dataset.key;
     const errEl = document.getElementById('pin-error');
     errEl.classList.remove('err');
+    const targetLen = expectedPin().length;
     if (k === 'C') {
       state.pinInput = state.pinInput.slice(0, -1);
       updatePinDots();
@@ -172,16 +207,16 @@ document.querySelectorAll('.pin-keypad button').forEach((btn) => {
       verifyPin();
       return;
     }
-    if (state.pinInput.length < 4) {
+    if (state.pinInput.length < targetLen) {
       state.pinInput += k;
       updatePinDots();
-      if (state.pinInput.length === 4) setTimeout(verifyPin, 120);
+      if (state.pinInput.length === targetLen) setTimeout(verifyPin, 120);
     }
   });
 });
 
 function verifyPin() {
-  const expected = state.config.parentPin || '1234';
+  const expected = expectedPin();
   if (state.pinInput === expected) {
     state.pinInput = '';
     updatePinDots();
@@ -296,6 +331,7 @@ function initFirebaseListeners() {
         }
       };
     }
+    renderPinDotsLayout();
     if (state.unlocked) renderAll();
   });
 
@@ -490,13 +526,14 @@ document.getElementById('btn-end-break').addEventListener('click', async () => {
 document.getElementById('btn-save-pin').addEventListener('click', async () => {
   const input = document.getElementById('input-new-pin');
   const pin = input.value.trim();
-  if (!/^\d{4}$/.test(pin)) {
-    showToast('PIN phải gồm đúng 4 chữ số!');
+  if (!/^\d{6}$/.test(pin)) {
+    showToast('Mã PIN mới phải gồm đúng 6 chữ số!');
     return;
   }
   await updateConfig({ parentPin: pin });
+  await pushLog('🔐 Bố/Mẹ đã đổi mã PIN 6 số mới');
   input.value = '';
-  showToast('Đã đổi mã PIN thành công!');
+  showToast('Đã đổi mã PIN 6 số thành công!');
 });
 
 // ===== TABS =====
@@ -762,5 +799,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
+applyTheme(localStorage.getItem('yg_theme') || 'aurora');
+renderPinDotsLayout();
 initFirebaseListeners();
 if (state.unlocked) unlockApp();

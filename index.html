@@ -57,6 +57,12 @@
     <main class="content">
       <!-- TAB 1: TỔNG QUAN & ĐIỀU KHIỂN -->
       <section id="tab-home" class="tab-panel active">
+        <!-- Thanh báo đang xem trực tiếp -->
+        <div id="live-banner" class="live-banner hidden">
+          <span class="live-dot"></span>
+          <span id="live-banner-text">Đang xem YouTube trên TV Sony</span>
+        </div>
+
         <div class="hero-card">
           <div class="hero-top">
             <span class="pill" id="today-date-pill">Hôm nay</span>
@@ -84,12 +90,31 @@
             <button class="btn-chip" data-grant="15">+15 phút</button>
             <button class="btn-chip" data-grant="30">+30 phút</button>
             <button class="btn-chip" data-grant="60">+60 phút</button>
-            <button class="btn-chip btn-gold" data-grant="-1">Tự do hôm nay</button>
+            <button class="btn-chip btn-minus" data-subtract="15">−15 phút</button>
           </div>
+
+          <button class="btn-chip btn-gold" data-grant="-1" style="width:100%;margin-bottom:10px;">
+            ⭐ Cho xem tự do hôm nay
+          </button>
 
           <div class="quick-row">
             <button id="btn-holiday-toggle" class="btn-secondary">🎉 Ngày lễ: Tắt</button>
             <button id="btn-reset-today" class="btn-secondary btn-outline-danger">↺ Đặt lại về 0</button>
+          </div>
+        </div>
+
+        <!-- Gửi lời nhắn nhanh lên TV -->
+        <div class="card">
+          <div class="card-title">💬 Gửi lời nhắn lên màn hình TV</div>
+          <div class="preset-chips">
+            <button class="preset-btn" data-msg="5 phút nữa đi ăn cơm nhé con!">🍚 5p nữa ăn cơm</button>
+            <button class="preset-btn" data-msg="Tắt TV đi học bài con nhé!">📚 Đi học bài</button>
+            <button class="preset-btn" data-msg="Chuẩn bị đi ngủ nào con ơi!">😴 Chuẩn bị ngủ</button>
+            <button class="preset-btn" data-msg="Ngồi xa màn hình ra con nhé!">👀 Ngồi xa TV</button>
+          </div>
+          <div class="msg-input-row">
+            <input id="input-tv-msg" type="text" maxlength="100" placeholder="Hoặc gõ lời nhắn ngắn gửi TV…" class="text-input" />
+            <button id="btn-send-msg" class="btn-chip">Gửi</button>
           </div>
         </div>
 
@@ -104,6 +129,14 @@
               Chưa thấy TV hay điện thoại nào kết nối.<br />
               Hãy cài file APK lên TV Sony hoặc điện thoại Android để tự đồng bộ vào đây.
             </div>
+          </div>
+        </div>
+
+        <!-- Nhật ký hôm nay -->
+        <div class="card">
+          <div class="card-title">🕒 Nhật ký hôm nay</div>
+          <div id="timeline-list" class="timeline-list">
+            <div class="empty-state">Chưa có hoạt động nào hôm nay.</div>
           </div>
         </div>
       </section>
@@ -172,9 +205,9 @@
 
         <div class="card">
           <div class="card-title">Bộ cài cho TV Sony &amp; Điện thoại Android</div>
-          <p class="muted small">Phiên bản mới nhất: <strong>v2.1.0</strong> (tự động báo cập nhật ngay trên TV).</p>
+          <p class="muted small">Phiên bản mới nhất: <strong>v2.2.0</strong> (nhận lời nhắn Bố/Mẹ + tự báo cập nhật trên TV).</p>
           <a href="./YouTube-Guard-latest.apk" class="btn-chip" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px;">
-            ⬇ Tải YouTube Guard v2.1.0 (.apk)
+            ⬇ Tải YouTube Guard v2.2.0 (.apk)
           </a>
         </div>
 
@@ -203,6 +236,19 @@
         <span>Lịch sử</span>
       </button>
     </nav>
+  </div>
+
+  <!-- Hộp thoại xác nhận nhẹ trong app -->
+  <div id="confirm-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div id="modal-title" class="modal-title">Xác nhận</div>
+      <div id="modal-desc" class="modal-desc"></div>
+      <input id="modal-note" type="text" maxlength="100" class="text-input modal-note hidden" placeholder="Lời nhắn hiện trên màn hình khóa TV (không bắt buộc)" />
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn-secondary">Hủy</button>
+        <button id="modal-ok" class="btn-primary btn-danger-state" style="margin:0;min-height:42px;font-size:14px;">Xác nhận</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast"></div>

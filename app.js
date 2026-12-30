@@ -34,7 +34,9 @@ let state = {
   config: defaultConfig(),
   daily: {},
   devices: {},
-  history: {}
+  history: {},
+  logs: {},
+  lastDailySyncAt: Date.now()
 };
 
 function defaultConfig() {
@@ -196,14 +198,74 @@ function verifyPin() {
 // ===== FIREBASE LISTENERS =====
 let currentDayStr = todayKey();
 let dailyRef = null;
+let logsRef = null;
 
 function subscribeDaily(dayStr) {
   if (dailyRef) dailyRef.off();
+  if (logsRef) logsRef.off();
   currentDayStr = dayStr;
   dailyRef = rootRef.child(`daily/${dayStr}`);
   dailyRef.on('value', (snap) => {
     state.daily = snap.val() || {};
+    state.lastDailySyncAt = Date.now();
     if (state.unlocked) renderHome();
+  });
+  logsRef = rootRef.child(`logs/${dayStr}`);
+  logsRef.limitToLast(15).on('value', (snap) => {
+    state.logs = snap.val() || {};
+    if (state.unlocked) renderTimeline();
+  });
+}
+
+function pushLog(text) {
+  return rootRef.child(`logs/${todayKey()}`).push({
+    ts: firebase.database.ServerValue.TIMESTAMP,
+    text
+  });
+}
+
+function sendTvMessage(text) {
+  const clean = (text || '').trim();
+  if (!clean) return Promise.resolve();
+  return rootRef.child('message').set({
+    id: Date.now(),
+    text: clean,
+    from: 'Bố/Mẹ'
+  }).then(() => pushLog(`💬 Nhắn TV: "${clean}"`));
+}
+
+// ===== CONFIRM MODAL =====
+function openConfirmModal({ title, desc, okText = 'Xác nhận', danger = true, showNote = false }) {
+  return new Promise((resolve) => {
+    const backdrop = document.getElementById('confirm-modal');
+    const titleEl = document.getElementById('modal-title');
+    const descEl = document.getElementById('modal-desc');
+    const noteEl = document.getElementById('modal-note');
+    const okBtn = document.getElementById('modal-ok');
+    const cancelBtn = document.getElementById('modal-cancel');
+
+    titleEl.textContent = title;
+    descEl.textContent = desc;
+    okBtn.textContent = okText;
+    okBtn.className = danger ? 'btn-primary btn-danger-state' : 'btn-primary btn-unlock-state';
+    okBtn.style.margin = '0';
+    okBtn.style.minHeight = '42px';
+    okBtn.style.fontSize = '14px';
+
+    noteEl.value = '';
+    noteEl.classList.toggle('hidden', !showNote);
+    backdrop.classList.remove('hidden');
+
+    const cleanup = (result) => {
+      backdrop.classList.add('hidden');
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      backdrop.onclick = null;
+      resolve(result);
+    };
+    okBtn.onclick = () => cleanup({ confirmed: true, note: noteEl.value.trim() });
+    cancelBtn.onclick = () => cleanup({ confirmed: false, note: '' });
+    backdrop.onclick = (e) => { if (e.target === backdrop) cleanup({ confirmed: false, note: '' }); };
   });
 }
 
@@ -241,7 +303,10 @@ function initFirebaseListeners() {
 
   rootRef.child('devices').on('value', (snap) => {
     state.devices = snap.val() || {};
-    if (state.unlocked) renderDevices();
+    if (state.unlocked) {
+      renderDevices();
+      renderLiveBanner();
+    }
   });
 
   // Load 7-day history
@@ -249,6 +314,13 @@ function initFirebaseListeners() {
     state.history = snap.val() || {};
     if (state.unlocked) renderHistory();
   });
+
+  // Smooth 1s UI tick when any device is actively watching
+  setInterval(() => {
+    if (state.unlocked && getWatchingDevices().length > 0) {
+      renderHome();
+    }
+  }, 1000);
 
   // Midnight check
   setInterval(() => {
@@ -272,8 +344,24 @@ document.getElementById('btn-lock-app').addEventListener('click', lockAppScreen)
 document.getElementById('btn-toggle-lock').addEventListener('click', async () => {
   const today = todayKey();
   const isLocked = state.config.manualLockDate === today;
-  await updateConfig({ manualLockDate: isLocked ? null : today });
-  showToast(isLocked ? 'Đã MỞ KHÓA YouTube trên TV & điện thoại!' : 'Đã KHÓA YouTube ngay lập tức!');
+  if (!isLocked) {
+    const res = await openConfirmModal({
+      title: 'Khóa YouTube ngay?',
+      desc: 'Tất cả TV Sony và điện thoại Android đang kết nối sẽ khóa YouTube ngay lập tức.',
+      okText: '🛑 Khóa ngay',
+      danger: true,
+      showNote: true
+    });
+    if (!res.confirmed) return;
+    if (res.note) await sendTvMessage(res.note);
+    await updateConfig({ manualLockDate: today });
+    await pushLog('🛑 Bố/Mẹ khóa YouTube hôm nay');
+    showToast('Đã KHÓA YouTube ngay lập tức!');
+  } else {
+    await updateConfig({ manualLockDate: null });
+    await pushLog('🔓 Bố/Mẹ mở khóa YouTube');
+    showToast('Đã MỞ KHÓA YouTube trên TV & điện thoại!');
+  }
 });
 
 document.querySelectorAll('[data-grant]').forEach((btn) => {
@@ -282,8 +370,16 @@ document.querySelectorAll('[data-grant]').forEach((btn) => {
     const today = todayKey();
     const ref = rootRef.child(`daily/${today}`);
     if (minutes < 0) {
+      const res = await openConfirmModal({
+        title: 'Cho xem tự do hôm nay?',
+        desc: 'Con sẽ không bị giới hạn thời gian xem YouTube cho đến hết ngày hôm nay.',
+        okText: '⭐ Mở tự do',
+        danger: false
+      });
+      if (!res.confirmed) return;
       await ref.update({ free: true });
       await updateConfig({ manualLockDate: null });
+      await pushLog('⭐ Bố/Mẹ mở Tự do hôm nay');
       showToast('Đã mở Tự do xem hôm nay!');
     } else {
       const usedMs = totalUsedTodayMs();
@@ -292,9 +388,58 @@ document.querySelectorAll('[data-grant]').forEach((btn) => {
       const base = Math.max(curBonus, Math.ceil(usedMs / 60000) - limit);
       await ref.update({ bonusMinutes: base + minutes });
       await updateConfig({ manualLockDate: null });
+      await pushLog(`🎁 Bố/Mẹ thưởng +${minutes} phút`);
       showToast(`Đã thưởng thêm +${minutes} phút!`);
     }
   });
+});
+
+document.querySelectorAll('[data-subtract]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const minutes = Number(btn.dataset.subtract) || 15;
+    const today = todayKey();
+    const ref = rootRef.child(`daily/${today}`);
+    const curBonus = Number(state.daily.bonusMinutes) || 0;
+    const wasFree = state.daily.free === true;
+    if (wasFree) {
+      await ref.update({ free: false });
+      await pushLog('⏱ Bố/Mẹ tắt chế độ Tự do hôm nay');
+      showToast('Đã tắt Tự do hôm nay, áp dụng lại hạn mức!');
+      return;
+    }
+    if (curBonus > 0) {
+      const nextBonus = Math.max(0, curBonus - minutes);
+      await ref.update({ bonusMinutes: nextBonus });
+      await pushLog(`➖ Bố/Mẹ trừ −${curBonus - nextBonus} phút thưởng`);
+      showToast(`Đã trừ bớt ${curBonus - nextBonus} phút thưởng!`);
+    } else {
+      // Nếu không có phút thưởng, cộng thêm vào used của web-adjust để rút bớt quỹ hôm nay
+      const prevAdj = Number((state.daily.byDevice && state.daily.byDevice._parent_adj) || 0);
+      await rootRef.child(`daily/${today}/byDevice/_parent_adj`).set(prevAdj + minutes * 60000);
+      await pushLog(`➖ Bố/Mẹ trừ −${minutes} phút hôm nay`);
+      showToast(`Đã trừ bớt ${minutes} phút hôm nay!`);
+    }
+  });
+});
+
+document.querySelectorAll('.preset-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const msg = btn.dataset.msg;
+    await sendTvMessage(msg);
+    showToast('Đã gửi lời nhắn lên màn hình TV!');
+  });
+});
+
+document.getElementById('btn-send-msg').addEventListener('click', async () => {
+  const input = document.getElementById('input-tv-msg');
+  const msg = input.value.trim();
+  if (!msg) {
+    showToast('Hãy nhập lời nhắn trước khi gửi!');
+    return;
+  }
+  await sendTvMessage(msg);
+  input.value = '';
+  showToast('Đã gửi lời nhắn lên màn hình TV!');
 });
 
 document.getElementById('btn-holiday-toggle').addEventListener('click', async () => {
@@ -303,11 +448,18 @@ document.getElementById('btn-holiday-toggle').addEventListener('click', async ()
     holidayMode: next,
     holidayDate: next === 1 ? todayKey() : null
   });
+  await pushLog(`🎉 Chế độ Ngày lễ: ${HOLIDAY_MODES[next]}`);
   showToast(`Chế độ Ngày lễ: ${HOLIDAY_MODES[next]}`);
 });
 
 document.getElementById('btn-reset-today').addEventListener('click', async () => {
-  if (!confirm('Đặt lại toàn bộ thời gian xem hôm nay trên TV và điện thoại về 0?')) return;
+  const res = await openConfirmModal({
+    title: 'Đặt lại hôm nay về 0?',
+    desc: 'Toàn bộ thời gian đã xem và phút thưởng hôm nay trên TV Sony và điện thoại sẽ về 0.',
+    okText: '↺ Đặt lại về 0',
+    danger: true
+  });
+  if (!res.confirmed) return;
   const today = todayKey();
   const nextEpoch = (Number(state.daily.resetEpoch) || 0) + 1;
   await rootRef.child(`daily/${today}`).update({
@@ -316,6 +468,7 @@ document.getElementById('btn-reset-today').addEventListener('click', async () =>
     free: false,
     resetEpoch: nextEpoch
   });
+  await pushLog('↺ Bố/Mẹ đặt lại thời gian xem về 0');
   showToast('Đã đặt lại thời gian xem hôm nay về 0!');
 });
 
@@ -356,9 +509,50 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
 });
 
 // ===== RENDER =====
+function getWatchingDevices() {
+  return Object.entries(state.devices || {}).filter(([, dev]) =>
+    dev && dev.online && dev.watching && !dev.locked && dev.lastSeen && (Date.now() - dev.lastSeen < 120000)
+  );
+}
+
+function renderLiveBanner() {
+  const banner = document.getElementById('live-banner');
+  const textEl = document.getElementById('live-banner-text');
+  const active = getWatchingDevices();
+  if (active.length === 0) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const [, first] = active[0];
+  const appName = friendlyAppName(first.currentApp);
+  textEl.textContent = active.length === 1
+    ? `Con đang xem ${appName} trên ${first.name || 'TV'}`
+    : `${active.length} thiết bị đang xem YouTube trực tiếp`;
+  banner.classList.remove('hidden');
+}
+
+function renderTimeline() {
+  const el = document.getElementById('timeline-list');
+  const entries = Object.values(state.logs || {})
+    .filter((x) => x && x.text)
+    .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+    .slice(0, 8);
+  if (entries.length === 0) {
+    el.innerHTML = '<div class="empty-state">Chưa có hoạt động nào hôm nay.</div>';
+    return;
+  }
+  el.innerHTML = entries.map((item) => {
+    const d = item.ts ? new Date(item.ts) : new Date();
+    const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return `<div class="timeline-item"><span class="timeline-time">${hhmm}</span><span>${escapeHtml(item.text)}</span></div>`;
+  }).join('');
+}
+
 function renderAll() {
+  renderLiveBanner();
   renderHome();
   renderDevices();
+  renderTimeline();
   renderSchedule();
   renderHistory();
 }
@@ -368,7 +562,9 @@ function renderHome() {
   const limit = effectiveLimitMinutes();
   const bonus = Number(state.daily.bonusMinutes) || 0;
   const free = state.daily.free === true || limit === 0;
-  const usedMs = totalUsedTodayMs();
+  const watchingCount = getWatchingDevices().length;
+  const liveExtraMs = watchingCount > 0 ? Math.min(10000, Math.max(0, Date.now() - state.lastDailySyncAt)) : 0;
+  const usedMs = totalUsedTodayMs() + liveExtraMs;
   const totalMin = limit + bonus;
   const remainingMs = free ? 0 : Math.max(0, totalMin * 60000 - usedMs);
   const isManualLocked = state.config.manualLockDate === today;

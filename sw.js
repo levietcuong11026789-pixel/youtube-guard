@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yg-parent-v1';
+const CACHE_NAME = 'yg-parent-v2';
 const ASSETS = [
   './',
   './index.html',

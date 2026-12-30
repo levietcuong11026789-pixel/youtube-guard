@@ -16,6 +16,7 @@
 <body>
   <!-- Nền hiệu ứng cực quang & sao lấp lánh -->
   <div class="bg-scene" aria-hidden="true">
+    <div id="bg-custom-photo" class="bg-custom-photo hidden"></div>
     <div class="bg-orb orb-1"></div>
     <div class="bg-orb orb-2"></div>
     <div class="bg-orb orb-3"></div>
@@ -195,12 +196,18 @@
 
         <div class="card">
           <div class="card-title">🎨 Hình nền &amp; Giao diện</div>
-          <p class="muted small">Chọn phong cách hình nền động cho điện thoại của anh:</p>
+          <p class="muted small">Chọn nền động, tự đổi theo giờ hoặc dùng ảnh gia đình ngay trên máy (riêng tư 100%):</p>
           <div class="theme-grid" id="theme-grid">
+            <button class="theme-chip" data-theme="auto">🕒 Tự động theo giờ</button>
             <button class="theme-chip" data-theme="aurora">🌌 Đêm Cực Quang</button>
             <button class="theme-chip" data-theme="sunset">🌅 Hoàng Hôn Ấm</button>
             <button class="theme-chip" data-theme="forest">🌿 Rừng Đom Đóm</button>
-            <button class="theme-chip" data-theme="daylight">☀️ Ban Ngày Sáng</button>
+            <button class="theme-chip" data-theme="daylight" style="grid-column:span 2;">☀️ Ban Ngày Sáng</button>
+          </div>
+          <div class="photo-bg-row">
+            <input id="input-bg-photo" type="file" accept="image/*" class="hidden" />
+            <button id="btn-pick-photo" class="btn-chip" style="flex:1;">🖼️ Chọn ảnh gia đình / bé</button>
+            <button id="btn-clear-photo" class="btn-secondary btn-outline-danger hidden">Xóa ảnh</button>
           </div>
         </div>
 
@@ -224,9 +231,9 @@
 
         <div class="card">
           <div class="card-title">Bộ cài cho TV Sony &amp; Điện thoại Android</div>
-          <p class="muted small">Phiên bản mới nhất: <strong>v2.3.0</strong> (hỗ trợ PIN 6 số, nhận lời nhắn Bố/Mẹ + tự cập nhật).</p>
+          <p class="muted small">Phiên bản mới nhất: <strong>v2.4.0</strong> (nhân vật Gấu Phi Hành Gia dễ thương, PIN 6 số, nhận lời nhắn Bố/Mẹ + tự cập nhật).</p>
           <a href="./YouTube-Guard-latest.apk" class="btn-chip" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px;">
-            ⬇ Tải YouTube Guard v2.3.0 (.apk)
+            ⬇ Tải YouTube Guard v2.4.0 (.apk)
           </a>
         </div>
 

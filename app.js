@@ -133,15 +133,37 @@ function totalUsedTodayMs() {
   return Object.values(byDev).reduce((sum, v) => sum + (Number(v) || 0), 0);
 }
 
-// ===== THEME =====
-function applyTheme(themeName) {
-  const valid = ['aurora', 'sunset', 'forest', 'daylight'];
-  const chosen = valid.includes(themeName) ? themeName : 'aurora';
-  document.body.dataset.theme = chosen;
-  localStorage.setItem('yg_theme', chosen);
+// ===== THEME & CUSTOM PHOTO WALLPAPER =====
+function resolveThemeByTime() {
+  const h = new Date().getHours();
+  if (h >= 6 && h < 17) return 'daylight';
+  if (h >= 17 && h < 20) return 'sunset';
+  return 'aurora';
+}
+
+function applyTheme(themePref) {
+  const valid = ['auto', 'aurora', 'sunset', 'forest', 'daylight'];
+  const pref = valid.includes(themePref) ? themePref : 'auto';
+  const effective = pref === 'auto' ? resolveThemeByTime() : pref;
+  document.body.dataset.theme = effective;
+  localStorage.setItem('yg_theme', pref);
   document.querySelectorAll('.theme-chip').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.theme === chosen);
+    btn.classList.toggle('active', btn.dataset.theme === pref);
   });
+}
+
+function applyCustomPhoto(dataUrl) {
+  const el = document.getElementById('bg-custom-photo');
+  const clearBtn = document.getElementById('btn-clear-photo');
+  if (dataUrl) {
+    el.style.backgroundImage = `url("${dataUrl}")`;
+    el.classList.remove('hidden');
+    clearBtn.classList.remove('hidden');
+  } else {
+    el.style.backgroundImage = '';
+    el.classList.add('hidden');
+    clearBtn.classList.add('hidden');
+  }
 }
 
 document.querySelectorAll('.theme-chip').forEach((btn) => {
@@ -150,6 +172,56 @@ document.querySelectorAll('.theme-chip').forEach((btn) => {
     showToast(`Đã đổi hình nền: ${btn.textContent.trim()}`);
   });
 });
+
+document.getElementById('btn-pick-photo').addEventListener('click', () => {
+  document.getElementById('input-bg-photo').click();
+});
+
+document.getElementById('input-bg-photo').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1080;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const compressed = canvas.toDataURL('image/jpeg', 0.72);
+      try {
+        localStorage.setItem('yg_bg_photo', compressed);
+        applyCustomPhoto(compressed);
+        showToast('Đã đặt ảnh nền gia đình!');
+      } catch {
+        showToast('Ảnh quá lớn, anh chọn ảnh nhẹ hơn nhé!');
+      }
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+document.getElementById('btn-clear-photo').addEventListener('click', () => {
+  localStorage.removeItem('yg_bg_photo');
+  applyCustomPhoto(null);
+  showToast('Đã xóa ảnh nền, quay lại hình nền động!');
+});
+
+setInterval(() => {
+  if ((localStorage.getItem('yg_theme') || 'auto') === 'auto') {
+    applyTheme('auto');
+  }
+}, 600000);
 
 // ===== PIN SCREEN =====
 function expectedPin() {
@@ -799,7 +871,8 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
-applyTheme(localStorage.getItem('yg_theme') || 'aurora');
+applyTheme(localStorage.getItem('yg_theme') || 'auto');
+applyCustomPhoto(localStorage.getItem('yg_bg_photo'));
 renderPinDotsLayout();
 initFirebaseListeners();
 if (state.unlocked) unlockApp();

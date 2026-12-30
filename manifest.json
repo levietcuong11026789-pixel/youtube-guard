@@ -1,0 +1,18 @@
+{
+  "name": "Nhắc Con • YouTube Guard (Bố Mẹ)",
+  "short_name": "YouTube Guard",
+  "description": "Kiểm soát thời gian xem YouTube trên TV Sony và điện thoại Android theo thời gian thực.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#091B2C",
+  "theme_color": "#0B2238",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

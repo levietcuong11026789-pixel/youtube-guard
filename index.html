@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Nhắc Con • YouTube Guard (Bố Mẹ)</title>
+  <meta name="theme-color" content="#0B2238" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="YouTube Guard" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Màn hình nhập PIN Bố/Mẹ -->
+  <div id="pin-screen" class="pin-screen">
+    <div class="pin-card">
+      <img src="./icon.svg" alt="Logo" class="pin-logo" />
+      <h1>Nhắc Con • YouTube Guard</h1>
+      <p class="subtitle">Điều khiển TV Sony &amp; Điện thoại từ xa</p>
+      <div class="pin-dots" id="pin-dots">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div id="pin-error" class="pin-error">Nhập mã PIN 4 số (mặc định: 1234)</div>
+      <div class="pin-keypad">
+        <button data-key="1">1</button>
+        <button data-key="2">2</button>
+        <button data-key="3">3</button>
+        <button data-key="4">4</button>
+        <button data-key="5">5</button>
+        <button data-key="6">6</button>
+        <button data-key="7">7</button>
+        <button data-key="8">8</button>
+        <button data-key="9">9</button>
+        <button data-key="C" class="key-muted">Xóa</button>
+        <button data-key="0">0</button>
+        <button data-key="OK" class="key-accent">Vào</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Giao diện chính sau khi mở khóa -->
+  <div id="app" class="app hidden">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="" class="brand-icon" />
+        <div>
+          <div class="brand-title">YouTube Guard</div>
+          <div class="brand-sub" id="conn-status">Đang kết nối…</div>
+        </div>
+      </div>
+      <button id="btn-lock-app" class="icon-btn" title="Khóa màn hình điều khiển">🔒</button>
+    </header>
+
+    <main class="content">
+      <!-- TAB 1: TỔNG QUAN & ĐIỀU KHIỂN -->
+      <section id="tab-home" class="tab-panel active">
+        <div class="hero-card">
+          <div class="hero-top">
+            <span class="pill" id="today-date-pill">Hôm nay</span>
+            <span class="status-badge" id="global-status-badge">Đang hoạt động</span>
+          </div>
+          <div class="countdown" id="remaining-time">--:--</div>
+          <div class="countdown-label" id="remaining-label">Thời gian còn lại hôm nay</div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill" style="width: 100%"></div>
+          </div>
+          <div class="hero-meta">
+            <span id="used-summary">Đã xem: 0 phút</span>
+            <span id="limit-summary">Hạn mức: 90 phút</span>
+          </div>
+        </div>
+
+        <!-- Nút điều khiển nhanh -->
+        <div class="card">
+          <div class="card-title">Điều khiển tức thì (TV &amp; Điện thoại)</div>
+          <button id="btn-toggle-lock" class="btn-primary btn-danger-state">
+            🛑 Khóa YouTube ngay hôm nay
+          </button>
+
+          <div class="quick-grid">
+            <button class="btn-chip" data-grant="15">+15 phút</button>
+            <button class="btn-chip" data-grant="30">+30 phút</button>
+            <button class="btn-chip" data-grant="60">+60 phút</button>
+            <button class="btn-chip btn-gold" data-grant="-1">Tự do hôm nay</button>
+          </div>
+
+          <div class="quick-row">
+            <button id="btn-holiday-toggle" class="btn-secondary">🎉 Ngày lễ: Tắt</button>
+            <button id="btn-reset-today" class="btn-secondary btn-outline-danger">↺ Đặt lại về 0</button>
+          </div>
+        </div>
+
+        <!-- Danh sách thiết bị -->
+        <div class="card">
+          <div class="card-header-row">
+            <div class="card-title">Thiết bị đang kết nối</div>
+            <span class="muted small" id="device-count">0 thiết bị</span>
+          </div>
+          <div id="device-list" class="device-list">
+            <div class="empty-state">
+              Chưa thấy TV hay điện thoại nào kết nối.<br />
+              Hãy cài file APK lên TV Sony hoặc điện thoại Android để tự đồng bộ vào đây.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LỊCH & HẠN MỨC -->
+      <section id="tab-schedule" class="tab-panel">
+        <div class="card">
+          <div class="card-title">Hạn mức xem theo ngày</div>
+          <p class="muted small">Đặt 0 phút = Không giới hạn. Thay đổi tự động đồng bộ sang TV và điện thoại.</p>
+          <div id="limits-list" class="settings-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Khung giờ cấm xem</div>
+          <div id="windows-list" class="settings-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Nghỉ mắt định kỳ</div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Nhắc nghỉ mắt sau mỗi</div>
+              <div class="muted small">Tự động tạm khóa để con thư giãn mắt</div>
+            </div>
+            <select id="sel-session-min" class="select-input">
+              <option value="0">Tắt</option>
+              <option value="15">15 phút</option>
+              <option value="30">30 phút</option>
+              <option value="45">45 phút</option>
+              <option value="60">60 phút</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Thời gian nghỉ mắt</div>
+            </div>
+            <select id="sel-rest-min" class="select-input">
+              <option value="1">1 phút</option>
+              <option value="3">3 phút</option>
+              <option value="5">5 phút</option>
+              <option value="10">10 phút</option>
+            </select>
+          </div>
+          <button id="btn-end-break" class="btn-secondary" style="margin-top:10px;width:100%;">
+            👁️ Kết thúc nghỉ mắt ngay
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Bảo mật (Mã PIN Bố/Mẹ)</div>
+          <p class="muted small">Dùng chung cho cả Web App này và màn hình mở khóa trên TV/Điện thoại.</p>
+          <div class="pin-change-row">
+            <input id="input-new-pin" type="tel" inputmode="numeric" maxlength="4" placeholder="PIN 4 số mới" class="text-input" />
+            <button id="btn-save-pin" class="btn-chip">Lưu PIN</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: LỊCH SỬ 7 NGÀY -->
+      <section id="tab-history" class="tab-panel">
+        <div class="card">
+          <div class="card-title">Thống kê 7 ngày gần nhất</div>
+          <p class="muted small">Tổng thời gian xem gộp từ TV Sony và tất cả điện thoại Android.</p>
+          <div id="history-chart" class="history-chart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Cài lên màn hình chính (iPhone &amp; Android)</div>
+          <ul class="guide-list">
+            <li><strong>iPhone (Safari):</strong> Bấm nút <strong>Chia sẻ (↑)</strong> ở thanh dưới → chọn <strong>Thêm vào MH chính</strong>.</li>
+            <li><strong>Android (Chrome):</strong> Bấm dấu <strong>⋮</strong> góc trên phải → chọn <strong>Thêm vào màn hình chính</strong>.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Thanh điều hướng dưới cùng -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="home">
+        <span class="nav-icon">🏠</span>
+        <span>Điều khiển</span>
+      </button>
+      <button class="nav-item" data-tab="schedule">
+        <span class="nav-icon">⏰</span>
+        <span>Lịch &amp; Hạn mức</span>
+      </button>
+      <button class="nav-item" data-tab="history">
+        <span class="nav-icon">📊</span>
+        <span>Lịch sử</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Firebase Compat SDK v10 -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

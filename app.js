@@ -502,33 +502,62 @@ document.querySelectorAll('[data-grant]').forEach((btn) => {
   });
 });
 
+async function subtractMinutes(minutes) {
+  const cleanMin = Math.max(1, Math.min(360, Math.round(Number(minutes) || 0)));
+  if (!cleanMin) {
+    showToast('Nhập số phút muốn trừ (từ 1 đến 360)!');
+    return;
+  }
+  const today = todayKey();
+  const ref = rootRef.child(`daily/${today}`);
+  const curBonus = Number(state.daily.bonusMinutes) || 0;
+  const wasFree = state.daily.free === true;
+  if (wasFree) {
+    await ref.update({ free: false });
+    await pushLog('⏱ Bố/Mẹ tắt chế độ Tự do hôm nay');
+    showToast('Đã tắt Tự do hôm nay, áp dụng lại hạn mức!');
+    return;
+  }
+  if (curBonus > 0) {
+    const deductedFromBonus = Math.min(curBonus, cleanMin);
+    const nextBonus = curBonus - deductedFromBonus;
+    const remainingToDeduct = cleanMin - deductedFromBonus;
+    await ref.update({ bonusMinutes: nextBonus });
+    if (remainingToDeduct > 0) {
+      const prevAdj = Number((state.daily.byDevice && state.daily.byDevice._parent_adj) || 0);
+      await rootRef.child(`daily/${today}/byDevice/_parent_adj`).set(prevAdj + remainingToDeduct * 60000);
+    }
+    await pushLog(`➖ Bố/Mẹ trừ −${cleanMin} phút hôm nay`);
+    showToast(`Đã trừ bớt ${cleanMin} phút!`);
+  } else {
+    // Nếu không có phút thưởng, cộng thêm vào used của web-adjust để rút bớt quỹ hôm nay
+    const prevAdj = Number((state.daily.byDevice && state.daily.byDevice._parent_adj) || 0);
+    await rootRef.child(`daily/${today}/byDevice/_parent_adj`).set(prevAdj + cleanMin * 60000);
+    await pushLog(`➖ Bố/Mẹ trừ −${cleanMin} phút hôm nay`);
+    showToast(`Đã trừ bớt ${cleanMin} phút hôm nay!`);
+  }
+}
+
 document.querySelectorAll('[data-subtract]').forEach((btn) => {
-  btn.addEventListener('click', async () => {
-    const minutes = Number(btn.dataset.subtract) || 15;
-    const today = todayKey();
-    const ref = rootRef.child(`daily/${today}`);
-    const curBonus = Number(state.daily.bonusMinutes) || 0;
-    const wasFree = state.daily.free === true;
-    if (wasFree) {
-      await ref.update({ free: false });
-      await pushLog('⏱ Bố/Mẹ tắt chế độ Tự do hôm nay');
-      showToast('Đã tắt Tự do hôm nay, áp dụng lại hạn mức!');
+  btn.addEventListener('click', () => subtractMinutes(btn.dataset.subtract || 15));
+});
+
+const customSubtractBtn = document.getElementById('btn-custom-subtract');
+const customSubtractInput = document.getElementById('input-subtract-min');
+if (customSubtractBtn && customSubtractInput) {
+  customSubtractBtn.addEventListener('click', () => {
+    const val = Number(customSubtractInput.value);
+    if (!Number.isFinite(val) || val < 1 || val > 360) {
+      showToast('Hãy nhập số phút hợp lệ (1–360)!');
+      customSubtractInput.focus();
       return;
     }
-    if (curBonus > 0) {
-      const nextBonus = Math.max(0, curBonus - minutes);
-      await ref.update({ bonusMinutes: nextBonus });
-      await pushLog(`➖ Bố/Mẹ trừ −${curBonus - nextBonus} phút thưởng`);
-      showToast(`Đã trừ bớt ${curBonus - nextBonus} phút thưởng!`);
-    } else {
-      // Nếu không có phút thưởng, cộng thêm vào used của web-adjust để rút bớt quỹ hôm nay
-      const prevAdj = Number((state.daily.byDevice && state.daily.byDevice._parent_adj) || 0);
-      await rootRef.child(`daily/${today}/byDevice/_parent_adj`).set(prevAdj + minutes * 60000);
-      await pushLog(`➖ Bố/Mẹ trừ −${minutes} phút hôm nay`);
-      showToast(`Đã trừ bớt ${minutes} phút hôm nay!`);
-    }
+    subtractMinutes(val);
   });
-});
+  customSubtractInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') customSubtractBtn.click();
+  });
+}
 
 document.querySelectorAll('.preset-btn').forEach((btn) => {
   btn.addEventListener('click', async () => {

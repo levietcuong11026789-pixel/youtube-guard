@@ -736,6 +736,24 @@ body[data-theme="daylight"] .theme-chip {
   color: #ffb199;
 }
 
+.custom-subtract-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.custom-subtract-row .subtract-input {
+  width: 74px;
+  text-align: center;
+  font-weight: 700;
+  padding: 9px 6px;
+}
+
+.custom-subtract-row .btn-minus {
+  flex: 1;
+}
+
 /* PRESET MESSAGES */
 .preset-chips {
   display: flex;

@@ -99,12 +99,15 @@
             <button class="btn-chip" data-grant="15">+15 phút</button>
             <button class="btn-chip" data-grant="30">+30 phút</button>
             <button class="btn-chip" data-grant="60">+60 phút</button>
-            <button class="btn-chip btn-minus" data-subtract="15">−15 phút</button>
+            <button class="btn-chip btn-gold" data-grant="-1">⭐ Tự do hôm nay</button>
           </div>
 
-          <button class="btn-chip btn-gold" data-grant="-1" style="width:100%;margin-bottom:10px;">
-            ⭐ Cho xem tự do hôm nay
-          </button>
+          <div class="custom-subtract-row">
+            <label for="input-subtract-min" class="small muted">Trừ tùy chỉnh:</label>
+            <input id="input-subtract-min" type="number" inputmode="numeric" min="1" max="360" value="15" class="text-input subtract-input" placeholder="Phút" />
+            <span class="small muted">phút</span>
+            <button id="btn-custom-subtract" class="btn-chip btn-minus">− Trừ ngay</button>
+          </div>
 
           <div class="quick-row">
             <button id="btn-holiday-toggle" class="btn-secondary">🎉 Ngày lễ: Tắt</button>
@@ -231,9 +234,9 @@
 
         <div class="card">
           <div class="card-title">Bộ cài cho TV Sony &amp; Điện thoại Android</div>
-          <p class="muted small">Phiên bản mới nhất: <strong>v2.4.0</strong> (nhân vật Gấu Phi Hành Gia dễ thương, PIN 6 số, nhận lời nhắn Bố/Mẹ + tự cập nhật).</p>
+          <p class="muted small">Phiên bản mới nhất: <strong>v2.5.0</strong> (lời nhắc nền vàng chữ đỏ, đọc lời nhắc bằng âm thanh tiếng Việt, trừ phút tùy chỉnh).</p>
           <a href="./YouTube-Guard-latest.apk" class="btn-chip" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px;">
-            ⬇ Tải YouTube Guard v2.4.0 (.apk)
+            ⬇ Tải YouTube Guard v2.5.0 (.apk)
           </a>
         </div>
 

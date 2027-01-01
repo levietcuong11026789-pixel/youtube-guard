@@ -117,16 +117,24 @@
 
         <!-- Gửi lời nhắn nhanh lên TV -->
         <div class="card">
-          <div class="card-title">💬 Gửi lời nhắn lên màn hình TV</div>
-          <div class="preset-chips">
-            <button class="preset-btn" data-msg="5 phút nữa đi ăn cơm nhé con!">🍚 5p nữa ăn cơm</button>
-            <button class="preset-btn" data-msg="Tắt TV đi học bài con nhé!">📚 Đi học bài</button>
-            <button class="preset-btn" data-msg="Chuẩn bị đi ngủ nào con ơi!">😴 Chuẩn bị ngủ</button>
-            <button class="preset-btn" data-msg="Ngồi xa màn hình ra con nhé!">👀 Ngồi xa TV</button>
+          <div class="msg-card-head">
+            <div class="card-title" style="margin-bottom:0;">💬 Gửi lời nhắn lên màn hình TV</div>
+            <button id="btn-edit-presets" type="button" class="edit-presets-btn">✏️ Sửa / Xóa</button>
           </div>
+          <div id="preset-chips" class="preset-chips"></div>
           <div class="msg-input-row">
             <input id="input-tv-msg" type="text" maxlength="100" placeholder="Hoặc gõ lời nhắn ngắn gửi TV…" class="text-input" />
             <button id="btn-send-msg" class="btn-chip">Gửi</button>
+          </div>
+          <div class="voice-toggle-row">
+            <div>
+              <div class="setting-name" style="font-size:13px;">🔊 Âm thanh đọc lời nhắn trên TV</div>
+              <div id="voice-status-sub" class="muted small">Đang bật — TV sẽ đọc to lời nhắn bằng tiếng Việt</div>
+            </div>
+            <label class="switch-wrap" title="Bật hoặc tắt âm thanh đọc lời nhắn trên TV">
+              <input id="chk-voice-enabled" type="checkbox" class="switch-input" checked />
+              <span class="switch-slider"></span>
+            </label>
           </div>
         </div>
 
@@ -275,9 +283,9 @@
 
         <div class="card">
           <div class="card-title">Bộ cài cho TV Sony &amp; Điện thoại Android</div>
-          <p class="muted small">Phiên bản mới nhất: <strong>v2.6.0</strong> (bật/tắt Nghỉ mắt định kỳ, tùy chọn số phút linh hoạt, chế độ chỉ nhắc không khóa TV).</p>
+          <p class="muted small">Phiên bản mới nhất: <strong>v2.7.0</strong> (biểu tượng nghỉ mắt trên TV khi chỉ nhắc, sửa/xóa lời nhắn mẫu, bật/tắt âm thanh đọc lời nhắn).</p>
           <a href="./YouTube-Guard-latest.apk" class="btn-chip" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px;">
-            ⬇ Tải YouTube Guard v2.6.0 (.apk)
+            ⬇ Tải YouTube Guard v2.7.0 (.apk)
           </a>
         </div>
 
@@ -317,6 +325,20 @@
       <div class="modal-actions">
         <button id="modal-cancel" class="btn-secondary">Hủy</button>
         <button id="modal-ok" class="btn-primary btn-danger-state" style="margin:0;min-height:42px;font-size:14px;">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hộp thoại thêm / sửa lời nhắn mẫu -->
+  <div id="msg-editor-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div id="msg-editor-title" class="modal-title">Chỉnh sửa lời nhắn</div>
+      <div class="modal-desc">Nhập nội dung lời nhắn sẽ hiện và đọc trên màn hình TV.</div>
+      <input id="edit-msg-label" type="text" maxlength="32" class="text-input modal-note" placeholder="Nhãn nút ngắn (VD: 🍚 5p nữa ăn cơm)" />
+      <input id="edit-msg-text" type="text" maxlength="100" class="text-input modal-note" placeholder="Nội dung gửi lên TV (VD: 5 phút nữa đi ăn cơm nhé con!)" />
+      <div class="modal-actions">
+        <button id="msg-editor-cancel" class="btn-secondary">Hủy</button>
+        <button id="msg-editor-save" class="btn-primary btn-unlock-state" style="margin:0;min-height:42px;font-size:14px;">Lưu lời nhắn</button>
       </div>
     </div>
   </div>

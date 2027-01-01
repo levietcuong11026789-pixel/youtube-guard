@@ -28,9 +28,17 @@ for (let m = 0; m <= 360; m += 15) LIMIT_OPTIONS.push(m);
 
 const HOLIDAY_MODES = ['Tắt', 'Chỉ hôm nay', 'Bật dài ngày'];
 
+const DEFAULT_QUICK_MESSAGES = [
+  { label: '🍚 5p nữa ăn cơm', text: '5 phút nữa đi ăn cơm nhé con!' },
+  { label: '📚 Đi học bài', text: 'Tắt TV đi học bài con nhé!' },
+  { label: '😴 Chuẩn bị ngủ', text: 'Chuẩn bị đi ngủ nào con ơi!' },
+  { label: '👀 Ngồi xa TV', text: 'Ngồi xa màn hình ra con nhé!' }
+];
+
 let state = {
   unlocked: sessionStorage.getItem('yg_unlocked') === '1',
   pinInput: '',
+  editingPresets: false,
   config: defaultConfig(),
   daily: {},
   devices: {},
@@ -58,6 +66,8 @@ function defaultConfig() {
     sessionIntervalMinutes: 15,
     sessionMinutes: 0,
     sessionLock: true,
+    voiceEnabled: true,
+    quickMessages: DEFAULT_QUICK_MESSAGES.map((x) => ({ ...x })),
     restMinutes: 5,
     endBreakEpoch: 0
   };
@@ -402,6 +412,16 @@ function initFirebaseListeners() {
         Number(val.sessionIntervalMinutes) || (rawSessionMin > 0 ? rawSessionMin : def.sessionIntervalMinutes)
       ));
       const sessionLock = val.sessionLock !== false;
+      const voiceEnabled = val.voiceEnabled !== false;
+      const rawMsgs = Array.isArray(val.quickMessages)
+        ? val.quickMessages
+        : (val.quickMessages && typeof val.quickMessages === 'object' ? Object.values(val.quickMessages) : null);
+      const quickMessages = rawMsgs
+        ? rawMsgs.filter((m) => m && m.text).map((m) => ({
+            label: String(m.label || m.text).trim().slice(0, 32),
+            text: String(m.text).trim().slice(0, 100)
+          }))
+        : (val.quickMessages === false ? [] : DEFAULT_QUICK_MESSAGES.map((x) => ({ ...x })));
       state.config = {
         ...def,
         ...val,
@@ -409,6 +429,8 @@ function initFirebaseListeners() {
         sessionIntervalMinutes,
         sessionMinutes: sessionEnabled ? sessionIntervalMinutes : 0,
         sessionLock,
+        voiceEnabled,
+        quickMessages,
         restMinutes: Math.max(1, Math.min(60, Number(val.restMinutes) || def.restMinutes)),
         limits: { ...def.limits, ...(val.limits || {}) },
         windows: {
@@ -574,12 +596,57 @@ if (customSubtractBtn && customSubtractInput) {
   });
 }
 
-document.querySelectorAll('.preset-btn').forEach((btn) => {
-  btn.addEventListener('click', async () => {
-    const msg = btn.dataset.msg;
-    await sendTvMessage(msg);
-    showToast('Đã gửi lời nhắn lên màn hình TV!');
+function openMessageEditorModal({ title, label = '', text = '' }) {
+  return new Promise((resolve) => {
+    const backdrop = document.getElementById('msg-editor-modal');
+    const titleEl = document.getElementById('msg-editor-title');
+    const labelEl = document.getElementById('edit-msg-label');
+    const textEl = document.getElementById('edit-msg-text');
+    const saveBtn = document.getElementById('msg-editor-save');
+    const cancelBtn = document.getElementById('msg-editor-cancel');
+
+    titleEl.textContent = title;
+    labelEl.value = label;
+    textEl.value = text;
+    backdrop.classList.remove('hidden');
+    textEl.focus();
+
+    const cleanup = (result) => {
+      backdrop.classList.add('hidden');
+      saveBtn.onclick = null;
+      cancelBtn.onclick = null;
+      backdrop.onclick = null;
+      resolve(result);
+    };
+    saveBtn.onclick = () => {
+      const cleanText = textEl.value.trim();
+      if (!cleanText) {
+        showToast('Hãy nhập nội dung lời nhắn!');
+        textEl.focus();
+        return;
+      }
+      const cleanLabel = labelEl.value.trim() || (cleanText.length > 22 ? `${cleanText.slice(0, 22)}…` : cleanText);
+      cleanup({ saved: true, label: cleanLabel, text: cleanText });
+    };
+    cancelBtn.onclick = () => cleanup({ saved: false });
+    backdrop.onclick = (e) => { if (e.target === backdrop) cleanup({ saved: false }); };
   });
+}
+
+async function saveQuickMessages(nextList) {
+  await updateConfig({ quickMessages: nextList.length > 0 ? nextList : false });
+}
+
+document.getElementById('btn-edit-presets').addEventListener('click', () => {
+  state.editingPresets = !state.editingPresets;
+  renderQuickMessages();
+});
+
+document.getElementById('chk-voice-enabled').addEventListener('change', async (e) => {
+  const enabled = e.target.checked;
+  await updateConfig({ voiceEnabled: enabled });
+  await pushLog(enabled ? '🔊 Bật âm thanh đọc lời nhắn trên TV' : '🔇 Tắt âm thanh đọc lời nhắn trên TV');
+  showToast(enabled ? 'Đã bật âm thanh đọc lời nhắn trên TV!' : 'Đã tắt âm thanh đọc lời nhắn (chỉ hiện chữ)!');
 });
 
 document.getElementById('btn-send-msg').addEventListener('click', async () => {
@@ -762,9 +829,79 @@ function renderTimeline() {
   }).join('');
 }
 
+function renderQuickMessages() {
+  const container = document.getElementById('preset-chips');
+  const editBtn = document.getElementById('btn-edit-presets');
+  if (!container || !editBtn) return;
+  const list = Array.isArray(state.config.quickMessages) ? state.config.quickMessages : [];
+  editBtn.textContent = state.editingPresets ? '✓ Xong' : '✏️ Sửa / Xóa';
+  editBtn.classList.toggle('active', state.editingPresets);
+  container.innerHTML = '';
+
+  if (!state.editingPresets) {
+    if (list.length === 0) {
+      container.innerHTML = '<div class="muted small">Chưa có lời nhắn mẫu. Bấm "✏️ Sửa / Xóa" để thêm mới.</div>';
+      return;
+    }
+    list.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-btn';
+      btn.textContent = item.label || item.text;
+      btn.addEventListener('click', async () => {
+        await sendTvMessage(item.text);
+        showToast('Đã gửi lời nhắn lên màn hình TV!');
+      });
+      container.appendChild(btn);
+    });
+    return;
+  }
+
+  list.forEach((item, idx) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'preset-chip-edit';
+    wrap.innerHTML = `
+      <span>${escapeHtml(item.label || item.text)}</span>
+      <button type="button" class="preset-action-btn edit" title="Sửa lời nhắn">✏️</button>
+      <button type="button" class="preset-action-btn del" title="Xóa lời nhắn">✕</button>
+    `;
+    wrap.querySelector('.edit').addEventListener('click', async () => {
+      const res = await openMessageEditorModal({
+        title: 'Chỉnh sửa lời nhắn mẫu',
+        label: item.label || '',
+        text: item.text || ''
+      });
+      if (!res.saved) return;
+      const next = list.map((x, i) => (i === idx ? { label: res.label, text: res.text } : x));
+      await saveQuickMessages(next);
+      showToast('Đã cập nhật lời nhắn mẫu!');
+    });
+    wrap.querySelector('.del').addEventListener('click', async () => {
+      const next = list.filter((_, i) => i !== idx);
+      await saveQuickMessages(next);
+      showToast('Đã xóa lời nhắn mẫu!');
+    });
+    container.appendChild(wrap);
+  });
+
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button';
+  addBtn.className = 'btn-add-preset';
+  addBtn.textContent = '＋ Thêm lời nhắn mẫu';
+  addBtn.addEventListener('click', async () => {
+    const res = await openMessageEditorModal({ title: 'Thêm lời nhắn mẫu mới' });
+    if (!res.saved) return;
+    const next = [...list, { label: res.label, text: res.text }];
+    await saveQuickMessages(next);
+    showToast('Đã thêm lời nhắn mẫu mới!');
+  });
+  container.appendChild(addBtn);
+}
+
 function renderAll() {
   renderLiveBanner();
   renderHome();
+  renderQuickMessages();
   renderDevices();
   renderTimeline();
   renderSchedule();
@@ -824,6 +961,16 @@ function renderHome() {
   }
 
   document.getElementById('btn-holiday-toggle').textContent = `🎉 Ngày lễ: ${HOLIDAY_MODES[state.config.holidayMode || 0]}`;
+
+  const voiceOn = state.config.voiceEnabled !== false;
+  const voiceChk = document.getElementById('chk-voice-enabled');
+  if (voiceChk) voiceChk.checked = voiceOn;
+  const voiceSub = document.getElementById('voice-status-sub');
+  if (voiceSub) {
+    voiceSub.textContent = voiceOn
+      ? 'Đang bật — TV sẽ đọc to lời nhắn bằng tiếng Việt'
+      : 'Đang tắt — TV chỉ hiện chữ, không phát âm thanh';
+  }
 }
 
 function renderDevices() {

@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "2.5.0",
+  "versionCode": 14,
+  "versionName": "2.6.0",
   "apkUrl": "https://levietcuong11026789-pixel.github.io/youtube-guard/YouTube-Guard-latest.apk",
-  "notes": "Lời nhắc nền vàng chữ đỏ, bổ sung lời nhắc bằng âm thanh tiếng Việt và hỗ trợ trừ phút tùy chỉnh trên Web Bố/Mẹ."
+  "notes": "Bổ sung nút bật/tắt Nghỉ mắt định kỳ, tùy chỉnh số phút linh hoạt (1–180 phút) và chế độ chỉ nhắc không khóa TV."
 }

@@ -167,34 +167,75 @@
         </div>
 
         <div class="card">
-          <div class="card-title">Nghỉ mắt định kỳ</div>
-          <div class="setting-row">
+          <div class="card-header-toggle">
             <div>
-              <div class="setting-name">Nhắc nghỉ mắt sau mỗi</div>
-              <div class="muted small">Tự động tạm khóa để con thư giãn mắt</div>
+              <div class="card-title" style="margin-bottom:2px;">Nghỉ mắt định kỳ</div>
+              <div id="session-status-sub" class="muted small">Đang tắt — không tự khóa giữa chừng</div>
             </div>
-            <select id="sel-session-min" class="select-input">
-              <option value="0">Tắt</option>
-              <option value="15">15 phút</option>
-              <option value="30">30 phút</option>
-              <option value="45">45 phút</option>
-              <option value="60">60 phút</option>
-            </select>
+            <label class="switch-wrap" title="Bật hoặc tắt Nghỉ mắt định kỳ">
+              <input id="chk-session-enabled" type="checkbox" class="switch-input" />
+              <span class="switch-slider"></span>
+            </label>
           </div>
-          <div class="setting-row">
-            <div>
-              <div class="setting-name">Thời gian nghỉ mắt</div>
+
+          <div id="session-settings-body" class="session-body">
+            <div class="setting-row" style="margin-bottom:8px;">
+              <div>
+                <div class="setting-name">Khi đến giờ nghỉ mắt</div>
+                <div id="session-lock-desc" class="muted small">Tự động tạm khóa để con thư giãn mắt</div>
+              </div>
+              <select id="sel-session-lock" class="select-input">
+                <option value="lock">Tự động khóa</option>
+                <option value="remind">Chỉ nhắc (không khóa)</option>
+              </select>
             </div>
-            <select id="sel-rest-min" class="select-input">
-              <option value="1">1 phút</option>
-              <option value="3">3 phút</option>
-              <option value="5">5 phút</option>
-              <option value="10">10 phút</option>
-            </select>
+
+            <div class="setting-block">
+              <div class="setting-block-head">
+                <div>
+                  <div class="setting-name">Nhắc nghỉ mắt sau mỗi</div>
+                  <div class="muted small">Nhập số phút bất kỳ (1–180 phút)</div>
+                </div>
+                <div class="minute-input-group">
+                  <input id="input-session-min" type="number" inputmode="numeric" min="1" max="180" value="15" class="text-input minute-input" />
+                  <span class="small muted">phút</span>
+                  <button id="btn-save-session-min" class="btn-chip mini-save">Lưu</button>
+                </div>
+              </div>
+              <div class="mini-presets">
+                <button type="button" class="mini-preset session-preset-btn" data-session-min="15">15p</button>
+                <button type="button" class="mini-preset session-preset-btn" data-session-min="20">20p</button>
+                <button type="button" class="mini-preset session-preset-btn" data-session-min="30">30p</button>
+                <button type="button" class="mini-preset session-preset-btn" data-session-min="45">45p</button>
+                <button type="button" class="mini-preset session-preset-btn" data-session-min="60">60p</button>
+              </div>
+            </div>
+
+            <div id="row-rest-min" class="setting-block" style="margin-top:8px;">
+              <div class="setting-block-head">
+                <div>
+                  <div class="setting-name">Thời gian nghỉ mắt</div>
+                  <div class="muted small">Số phút tạm khóa màn hình (1–60 phút)</div>
+                </div>
+                <div class="minute-input-group">
+                  <input id="input-rest-min" type="number" inputmode="numeric" min="1" max="60" value="5" class="text-input minute-input" />
+                  <span class="small muted">phút</span>
+                  <button id="btn-save-rest-min" class="btn-chip mini-save">Lưu</button>
+                </div>
+              </div>
+              <div class="mini-presets">
+                <button type="button" class="mini-preset rest-preset-btn" data-rest-min="1">1p</button>
+                <button type="button" class="mini-preset rest-preset-btn" data-rest-min="3">3p</button>
+                <button type="button" class="mini-preset rest-preset-btn" data-rest-min="5">5p</button>
+                <button type="button" class="mini-preset rest-preset-btn" data-rest-min="10">10p</button>
+                <button type="button" class="mini-preset rest-preset-btn" data-rest-min="15">15p</button>
+              </div>
+            </div>
+
+            <button id="btn-end-break" class="btn-secondary" style="margin-top:10px;width:100%;">
+              👁️ Kết thúc nghỉ mắt ngay
+            </button>
           </div>
-          <button id="btn-end-break" class="btn-secondary" style="margin-top:10px;width:100%;">
-            👁️ Kết thúc nghỉ mắt ngay
-          </button>
         </div>
 
         <div class="card">
@@ -234,9 +275,9 @@
 
         <div class="card">
           <div class="card-title">Bộ cài cho TV Sony &amp; Điện thoại Android</div>
-          <p class="muted small">Phiên bản mới nhất: <strong>v2.5.0</strong> (lời nhắc nền vàng chữ đỏ, đọc lời nhắc bằng âm thanh tiếng Việt, trừ phút tùy chỉnh).</p>
+          <p class="muted small">Phiên bản mới nhất: <strong>v2.6.0</strong> (bật/tắt Nghỉ mắt định kỳ, tùy chọn số phút linh hoạt, chế độ chỉ nhắc không khóa TV).</p>
           <a href="./YouTube-Guard-latest.apk" class="btn-chip" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px;">
-            ⬇ Tải YouTube Guard v2.5.0 (.apk)
+            ⬇ Tải YouTube Guard v2.6.0 (.apk)
           </a>
         </div>
 

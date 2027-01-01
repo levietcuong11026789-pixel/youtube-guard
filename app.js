@@ -54,7 +54,10 @@ function defaultConfig() {
       NOON: { enabled: false, start: 720, end: 810, skipHoliday: false },
       STUDY: { enabled: false, start: 1140, end: 1230, skipHoliday: true }
     },
+    sessionEnabled: false,
+    sessionIntervalMinutes: 15,
     sessionMinutes: 0,
+    sessionLock: true,
     restMinutes: 5,
     endBreakEpoch: 0
   };
@@ -392,9 +395,21 @@ function initFirebaseListeners() {
       state.config = initCfg;
     } else {
       const def = defaultConfig();
+      const hasSessionEnabled = typeof val.sessionEnabled === 'boolean';
+      const rawSessionMin = Number(val.sessionMinutes) || 0;
+      const sessionEnabled = hasSessionEnabled ? val.sessionEnabled : rawSessionMin > 0;
+      const sessionIntervalMinutes = Math.max(1, Math.min(180,
+        Number(val.sessionIntervalMinutes) || (rawSessionMin > 0 ? rawSessionMin : def.sessionIntervalMinutes)
+      ));
+      const sessionLock = val.sessionLock !== false;
       state.config = {
         ...def,
         ...val,
+        sessionEnabled,
+        sessionIntervalMinutes,
+        sessionMinutes: sessionEnabled ? sessionIntervalMinutes : 0,
+        sessionLock,
+        restMinutes: Math.max(1, Math.min(60, Number(val.restMinutes) || def.restMinutes)),
         limits: { ...def.limits, ...(val.limits || {}) },
         windows: {
           BED: { ...def.windows.BED, ...((val.windows && val.windows.BED) || {}) },
@@ -609,14 +624,75 @@ document.getElementById('btn-reset-today').addEventListener('click', async () =>
   showToast('Đã đặt lại thời gian xem hôm nay về 0!');
 });
 
-document.getElementById('sel-session-min').addEventListener('change', async (e) => {
-  await updateConfig({ sessionMinutes: Number(e.target.value) });
-  showToast('Đã cập nhật lịch nghỉ mắt');
+document.getElementById('chk-session-enabled').addEventListener('change', async (e) => {
+  const enabled = e.target.checked;
+  const interval = Math.max(1, Math.min(180, Number(document.getElementById('input-session-min').value) || state.config.sessionIntervalMinutes || 15));
+  const patch = {
+    sessionEnabled: enabled,
+    sessionIntervalMinutes: interval,
+    sessionMinutes: enabled ? interval : 0
+  };
+  if (!enabled) patch.endBreakEpoch = Date.now();
+  await updateConfig(patch);
+  await pushLog(enabled ? `👁️ Bật Nghỉ mắt định kỳ (sau mỗi ${interval} phút)` : '👁️ Tắt Nghỉ mắt định kỳ');
+  showToast(enabled ? `Đã bật Nghỉ mắt định kỳ (${interval} phút)` : 'Đã tắt Nghỉ mắt định kỳ!');
 });
 
-document.getElementById('sel-rest-min').addEventListener('change', async (e) => {
-  await updateConfig({ restMinutes: Number(e.target.value) });
-  showToast('Đã cập nhật thời gian nghỉ mắt');
+document.getElementById('sel-session-lock').addEventListener('change', async (e) => {
+  const lock = e.target.value === 'lock';
+  const patch = { sessionLock: lock };
+  if (!lock) patch.endBreakEpoch = Date.now();
+  await updateConfig(patch);
+  await pushLog(lock ? '👁️ Nghỉ mắt: Tự động tạm khóa' : '👁️ Nghỉ mắt: Chỉ nhắc (không khóa TV)');
+  showToast(lock ? 'Đã chọn: Tự động tạm khóa khi nghỉ mắt' : 'Đã chọn: Chỉ nhắc nhở, không khóa TV!');
+});
+
+async function saveSessionInterval(rawVal) {
+  const val = Math.round(Number(rawVal));
+  if (!Number.isFinite(val) || val < 1 || val > 180) {
+    showToast('Nhập số phút hợp lệ từ 1 đến 180!');
+    return;
+  }
+  const enabled = state.config.sessionEnabled === true;
+  await updateConfig({
+    sessionIntervalMinutes: val,
+    sessionMinutes: enabled ? val : 0
+  });
+  showToast(`Đã lưu: nhắc nghỉ mắt sau mỗi ${val} phút`);
+}
+
+document.getElementById('btn-save-session-min').addEventListener('click', () => {
+  saveSessionInterval(document.getElementById('input-session-min').value);
+});
+
+document.getElementById('input-session-min').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') saveSessionInterval(e.target.value);
+});
+
+document.querySelectorAll('.session-preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => saveSessionInterval(btn.dataset.sessionMin));
+});
+
+async function saveRestDuration(rawVal) {
+  const val = Math.round(Number(rawVal));
+  if (!Number.isFinite(val) || val < 1 || val > 60) {
+    showToast('Nhập thời gian nghỉ từ 1 đến 60 phút!');
+    return;
+  }
+  await updateConfig({ restMinutes: val });
+  showToast(`Đã lưu thời gian nghỉ mắt: ${val} phút`);
+}
+
+document.getElementById('btn-save-rest-min').addEventListener('click', () => {
+  saveRestDuration(document.getElementById('input-rest-min').value);
+});
+
+document.getElementById('input-rest-min').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') saveRestDuration(e.target.value);
+});
+
+document.querySelectorAll('.rest-preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => saveRestDuration(btn.dataset.restMin));
 });
 
 document.getElementById('btn-end-break').addEventListener('click', async () => {
@@ -861,8 +937,38 @@ function renderSchedule() {
     winEl.appendChild(card);
   }
 
-  document.getElementById('sel-session-min').value = String(state.config.sessionMinutes || 0);
-  document.getElementById('sel-rest-min').value = String(state.config.restMinutes || 5);
+  const sEnabled = state.config.sessionEnabled === true;
+  const sInterval = Number(state.config.sessionIntervalMinutes) || 15;
+  const sLock = state.config.sessionLock !== false;
+  const sRest = Number(state.config.restMinutes) || 5;
+
+  document.getElementById('chk-session-enabled').checked = sEnabled;
+  document.getElementById('session-settings-body').classList.toggle('disabled', !sEnabled);
+  document.getElementById('session-status-sub').textContent = sEnabled
+    ? (sLock
+      ? `Đang bật • Khóa ${sRest}p sau mỗi ${sInterval}p`
+      : `Đang bật • Chỉ nhắc sau mỗi ${sInterval}p (không khóa)`)
+    : 'Đang tắt — không tự khóa giữa chừng';
+
+  document.getElementById('sel-session-lock').value = sLock ? 'lock' : 'remind';
+  document.getElementById('session-lock-desc').textContent = sLock
+    ? 'Tự động tạm khóa để con thư giãn mắt'
+    : 'Chỉ hiện lời nhắc nền vàng + giọng nói, không khóa TV';
+
+  const sessionInput = document.getElementById('input-session-min');
+  if (document.activeElement !== sessionInput) sessionInput.value = String(sInterval);
+  document.querySelectorAll('.session-preset-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.sessionMin) === sInterval);
+  });
+
+  const restInput = document.getElementById('input-rest-min');
+  if (document.activeElement !== restInput) restInput.value = String(sRest);
+  document.querySelectorAll('.rest-preset-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.restMin) === sRest);
+  });
+
+  document.getElementById('row-rest-min').classList.toggle('hidden', !sLock);
+  document.getElementById('btn-end-break').classList.toggle('hidden', !sEnabled || !sLock);
 }
 
 function renderHistory() {

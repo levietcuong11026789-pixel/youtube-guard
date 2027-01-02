@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "2.7.0",
+  "versionCode": 16,
+  "versionName": "2.8.0",
   "apkUrl": "https://levietcuong11026789-pixel.github.io/youtube-guard/YouTube-Guard-latest.apk",
-  "notes": "Thêm biểu tượng nghỉ mắt trên TV khi chỉ nhắc không khóa, hỗ trợ thêm/sửa/xóa lời nhắn mẫu và nút bật/tắt âm thanh đọc lời nhắn."
+  "notes": "Cho phép đổi 6 biểu tượng nhắc nghỉ mắt trên TV (Đôi mắt, Gấu Phi Hành Gia, Đồng hồ, Ngôi sao, Chuông, Trái tim) kèm nút thử hiện ngay trên TV."
 }

@@ -829,6 +829,31 @@ body[data-theme="daylight"] .theme-chip {
   border-radius: 12px;
 }
 
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.icon-pick-chip {
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 8px;
+}
+
+.icon-pick-chip.active {
+  border-color: var(--mint);
+  background: rgba(112, 237, 203, 0.18);
+  color: var(--mint);
+  box-shadow: 0 0 0 1px var(--mint);
+}
+
 /* HISTORY */
 .history-chart {
   display: flex;

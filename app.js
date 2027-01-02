@@ -66,6 +66,7 @@ function defaultConfig() {
     sessionIntervalMinutes: 15,
     sessionMinutes: 0,
     sessionLock: true,
+    sessionIcon: 'eye',
     voiceEnabled: true,
     quickMessages: DEFAULT_QUICK_MESSAGES.map((x) => ({ ...x })),
     restMinutes: 5,
@@ -412,6 +413,8 @@ function initFirebaseListeners() {
         Number(val.sessionIntervalMinutes) || (rawSessionMin > 0 ? rawSessionMin : def.sessionIntervalMinutes)
       ));
       const sessionLock = val.sessionLock !== false;
+      const validIcons = ['eye', 'bear', 'clock', 'star', 'bell', 'heart'];
+      const sessionIcon = validIcons.includes(val.sessionIcon) ? val.sessionIcon : 'eye';
       const voiceEnabled = val.voiceEnabled !== false;
       const rawMsgs = Array.isArray(val.quickMessages)
         ? val.quickMessages
@@ -429,6 +432,7 @@ function initFirebaseListeners() {
         sessionIntervalMinutes,
         sessionMinutes: sessionEnabled ? sessionIntervalMinutes : 0,
         sessionLock,
+        sessionIcon,
         voiceEnabled,
         quickMessages,
         restMinutes: Math.max(1, Math.min(60, Number(val.restMinutes) || def.restMinutes)),
@@ -767,6 +771,19 @@ document.getElementById('btn-end-break').addEventListener('click', async () => {
   showToast('Đã kết thúc nghỉ mắt trên các thiết bị!');
 });
 
+document.querySelectorAll('.icon-pick-chip').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const icon = btn.dataset.icon;
+    await updateConfig({ sessionIcon: icon });
+    showToast(`Đã đổi biểu tượng nhắc: ${btn.textContent.trim()}`);
+  });
+});
+
+document.getElementById('btn-test-eye-remind').addEventListener('click', async () => {
+  await updateConfig({ testEyeBreakEpoch: Date.now() });
+  showToast('Đã gửi thử biểu tượng nhắc lên màn hình TV!');
+});
+
 document.getElementById('btn-save-pin').addEventListener('click', async () => {
   const input = document.getElementById('input-new-pin');
   const pin = input.value.trim();
@@ -998,6 +1015,7 @@ function renderDevices() {
         : (isFresh ? 'Đang bật • Sẵn sàng' : 'Ngoại tuyến'));
     const localMin = Math.floor((Number(dev.localUsedMs) || 0) / 60000);
 
+    const verTag = dev.appVersion ? ` · v${escapeHtml(dev.appVersion)}` : '';
     const item = document.createElement('div');
     item.className = 'device-item';
     item.innerHTML = `
@@ -1006,7 +1024,7 @@ function renderDevices() {
         <div style="min-width:0">
           <div class="device-name">${escapeHtml(dev.name || id)}</div>
           <div class="device-sub">
-            <span class="dot ${dotClass}"></span>${escapeHtml(statusText)} · Máy này: ${localMin}p
+            <span class="dot ${dotClass}"></span>${escapeHtml(statusText)} · Máy này: ${localMin}p${verTag}
           </div>
         </div>
       </div>
@@ -1112,6 +1130,12 @@ function renderSchedule() {
   if (document.activeElement !== restInput) restInput.value = String(sRest);
   document.querySelectorAll('.rest-preset-btn').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.restMin) === sRest);
+  });
+
+  const sIcon = state.config.sessionIcon || 'eye';
+  document.getElementById('row-session-icon').classList.toggle('hidden', sLock);
+  document.querySelectorAll('.icon-pick-chip').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.icon === sIcon);
   });
 
   document.getElementById('row-rest-min').classList.toggle('hidden', !sLock);
